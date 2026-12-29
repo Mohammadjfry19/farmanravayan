@@ -1,0 +1,26 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Unpack the project and add Node.js
+        run: |
+          mkdir src
+          unzip -q "$(ls *app*.zip | sort -V | tail -n 1)" -d src
+          mkdir -p src/android/app/libnode src/android/app/src/main/assets/game
+          curl -sfL -o node.zip https://github.com/nodejs-mobile/nodejs-mobile/releases/download/v18.20.4/nodejs-mobile-v18.20.4-android.zip
+          unzip -q node.zip -d src/android/app/libnode
+          cd src
+          npm install --omit=dev
+          cp -r server.js battle.js game-engine.js room-slots.js diplomacy.js package.json public data node_modules android/app/src/main/assets/game/
+      - run: cd src/android && gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farmanravayan-apk
+          path: src/android/app/build/outputs/apk/debug/app-debug.apk
